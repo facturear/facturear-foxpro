@@ -1,0 +1,3 @@
+# Los fuentes van con fin de linea de Windows, tal como los guarda FoxPro
+*.prg -text linguist-language=xBase
+*.h -text linguist-language=xBase

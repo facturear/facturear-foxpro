@@ -1,0 +1,12 @@
+*.fxp
+*.FXP
+*.err
+*.ERR
+*.bak
+*.BAK
+__pycache__/
+test/test.log
+test/now.txt
+test/salida.txt
+test/factura.pdf
+factura.pdf

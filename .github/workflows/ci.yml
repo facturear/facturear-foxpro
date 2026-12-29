@@ -1,0 +1,39 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+env:
+  # Runtime redistribuible de Visual FoxPro 9 SP2 y ParallelFox, que expone el objeto _VFP por COM. Los dos son de VFPX.
+  RUNTIME: https://raw.githubusercontent.com/VFPX/VFPInstallers/241cd89f5048607f66d50972d71bfd1ee62be627/VFP9SP2RT.exe
+  RUNTIME_SHA256: 27DB071D581561AB431B08E8C7FE5B2DAF4AC86FDA25679976340009E9A3613E
+  HOST: https://raw.githubusercontent.com/VFPX/ParallelFox/96c442174341ab83ca8df645e79b93a12d5b9dde/parallelfox.exe
+  HOST_SHA256: E4E89BE863284F949D65FB681C411E9550A9DCCF201A2CE4CD764CDB186DE9DE
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install the Visual FoxPro 9 runtime
+        shell: pwsh
+        run: |
+          function Get-Pinned($url, $sha, $file) {
+            Invoke-WebRequest $url -OutFile $file
+            if ((Get-FileHash $file).Hash -ne $sha) { throw "$file no es el esperado" }
+          }
+          New-Item -ItemType Directory C:\vfp | Out-Null
+          Get-Pinned $env:RUNTIME $env:RUNTIME_SHA256 C:\vfp\runtime.exe
+          Get-Pinned $env:HOST $env:HOST_SHA256 C:\vfp\parallelfox.exe
+          Start-Process C:\vfp\runtime.exe -ArgumentList /S -Wait
+          Start-Process C:\vfp\parallelfox.exe -ArgumentList /regserver -Wait
+      - name: Compile and test
+        shell: pwsh
+        timeout-minutes: 4
+        run: |
+          Start-Process python -ArgumentList test\mock_server.py -WindowStyle Hidden
+          Start-Process python -ArgumentList test\scripted_server.py -WindowStyle Hidden
+          curl.exe --retry 20 --retry-connrefused --retry-delay 1 -sf http://127.0.0.1:8765/__health
+          ./test/run.ps1
